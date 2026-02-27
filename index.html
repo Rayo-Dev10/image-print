@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generador de Mosaicos para Impresión</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        /* Estilos específicos para la previsualización proporcional */
+        #preview-container {
+            background-color: white;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            position: relative;
+            margin: 0 auto;
+        }
+        .grid-cell {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: #f3f4f6; /* Fondo para contrastar el sangrado */
+            box-sizing: border-box;
+            overflow: hidden;
+        }
+        .grid-cell img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800 font-sans min-h-screen p-6">
+
+    <div class="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-8">
+        
+        <!-- Panel de Control -->
+        <div class="bg-white p-6 rounded-xl shadow-md col-span-1 h-fit">
+            <h1 class="text-2xl font-bold mb-6 text-gray-900 border-b pb-4">Configuración de Matriz</h1>
+            
+            <div class="space-y-5">
+                <!-- Carga de Imagen y Rotación -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Imagen Base</label>
+                    <input type="file" id="imageInput" accept="image/png, image/jpeg" 
+                        class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer border border-gray-300 rounded-md mb-3">
+                    
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Rotación de Imagen</label>
+                    <div class="flex space-x-2">
+                        <select id="rotationSelect" class="block w-full pl-3 pr-8 py-2 text-base border-gray-300 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md border">
+                            <option value="0" selected>0° (Original)</option>
+                            <option value="45">45°</option>
+                            <option value="90">90°</option>
+                            <option value="180">180°</option>
+                            <option value="custom">Personalizado</option>
+                        </select>
+                        <input type="number" id="customRotation" value="0" placeholder="Grados" 
+                            class="hidden w-24 pl-3 pr-3 py-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500 sm:text-sm transition-all">
+                    </div>
+                </div>
+
+                <!-- Tamaño y Orientación de Papel -->
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Tamaño de Hoja</label>
+                        <select id="paperSize" class="mt-1 block w-full pl-3 pr-8 py-2 text-base border-gray-300 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md border">
+                            <option value="carta" selected>Carta</option>
+                            <option value="oficio">Oficio</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Orientación</label>
+                        <select id="paperOrientation" class="mt-1 block w-full pl-3 pr-8 py-2 text-base border-gray-300 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md border">
+                            <option value="portrait" selected>Vertical</option>
+                            <option value="landscape">Horizontal</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Filas y Columnas -->
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Columnas</label>
+                        <input type="number" id="cols" value="2" min="1" max="20" 
+                            class="mt-1 block w-full pl-3 pr-3 py-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500 sm:text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Filas</label>
+                        <input type="number" id="rows" value="3" min="1" max="20" 
+                            class="mt-1 block w-full pl-3 pr-3 py-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500 sm:text-sm">
+                    </div>
+                </div>
+
+                <!-- Espaciado y Sangrado -->
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Calles (Gutter) [mm]</label>
+                        <input type="number" id="gutter" value="4" min="0" max="20" step="1"
+                            class="mt-1 block w-full pl-3 pr-3 py-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500 sm:text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Sangrado (Bleed) [mm]</label>
+                        <input type="number" id="bleed" value="2" min="0" max="10" step="1"
+                            class="mt-1 block w-full pl-3 pr-3 py-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500 sm:text-sm">
+                    </div>
+                </div>
+
+                <!-- Botón de Exportación -->
+                <button id="exportBtn" disabled
+                    class="w-full flex justify-center py-3 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors">
+                    Generar y Descargar PDF
+                </button>
+            </div>
+        </div>
+
+        <!-- Panel de Previsualización -->
+        <div class="bg-gray-200 p-6 rounded-xl shadow-inner col-span-1 lg:col-span-2 flex items-center justify-center min-h-[600px] overflow-auto">
+            <div id="preview-container" class="transition-all duration-300 ease-in-out">
+                <!-- La cuadrícula se generará aquí dinámicamente -->
+                <div class="absolute inset-0 flex items-center justify-center text-gray-400 text-sm px-4 text-center pointer-events-none" id="empty-state">
+                    Cargue una imagen para previsualizar la imposición de la página.
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const { jsPDF } = window.jspdf;
+
+        // Referencias del DOM
+        const imageInput = document.getElementById('imageInput');
+        const rotationSelect = document.getElementById('rotationSelect');
+        const customRotationInput = document.getElementById('customRotation');
+        const paperSizeSelect = document.getElementById('paperSize');
+        const paperOrientationSelect = document.getElementById('paperOrientation');
+        const colsInput = document.getElementById('cols');
+        const rowsInput = document.getElementById('rows');
+        const gutterInput = document.getElementById('gutter');
+        const bleedInput = document.getElementById('bleed');
+        const exportBtn = document.getElementById('exportBtn');
+        const previewContainer = document.getElementById('preview-container');
+        const emptyState = document.getElementById('empty-state');
+
+        // Estado de la aplicación
+        let originalImageObj = null; // Instancia pura de la imagen sin mutaciones
+        let currentImageSrc = null;  // Base64 resultante tras el procesamiento de rotación
+        let imageAspectRatio = 1;
+
+        // Constantes Físicas (en milímetros)
+        const PAPER_DIMENSIONS = {
+            carta: { width: 215.9, height: 279.4, format: 'letter' },
+            oficio: { width: 215.9, height: 355.6, format: 'legal' }
+        };
+        const MARGIN_MM = 5; // Margen de hardware no imprimible por lado
+
+        // Listeners
+        imageInput.addEventListener('change', handleImageUpload);
+        rotationSelect.addEventListener('change', handleRotationChange);
+        customRotationInput.addEventListener('input', processImageMatrix);
+        paperSizeSelect.addEventListener('change', updatePreview);
+        paperOrientationSelect.addEventListener('change', updatePreview);
+        colsInput.addEventListener('input', updatePreview);
+        rowsInput.addEventListener('input', updatePreview);
+        gutterInput.addEventListener('input', updatePreview);
+        bleedInput.addEventListener('input', updatePreview);
+        exportBtn.addEventListener('click', generatePDF);
+
+        function handleRotationChange(e) {
+            if (e.target.value === 'custom') {
+                customRotationInput.classList.remove('hidden');
+                customRotationInput.classList.add('block');
+            } else {
+                customRotationInput.classList.remove('block');
+                customRotationInput.classList.add('hidden');
+            }
+            processImageMatrix();
+        }
+
+        function getCalculatedPaperDimensions() {
+            const format = paperSizeSelect.value;
+            const orientation = paperOrientationSelect.value;
+            let width = PAPER_DIMENSIONS[format].width;
+            let height = PAPER_DIMENSIONS[format].height;
+
+            if (orientation === 'landscape') {
+                // Invertir dimensiones algebraicamente para apaisado
+                return { width: height, height: width, format: PAPER_DIMENSIONS[format].format };
+            }
+            return { width, height, format: PAPER_DIMENSIONS[format].format };
+        }
+
+        function handleImageUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = function() {
+                    originalImageObj = img;
+                    processImageMatrix(); // Inicia la cadena de procesamiento
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // Lógica de cálculo del Bounding Box rotado y generación del nuevo Base64
+        function processImageMatrix() {
+            if (!originalImageObj) return;
+
+            const rotationValue = rotationSelect.value;
+            const degrees = rotationValue === 'custom' ? (parseFloat(customRotationInput.value) || 0) : parseFloat(rotationValue);
+            
+            // Si no hay rotación, obviamos el cómputo del canvas para ahorrar memoria
+            if (degrees === 0 || degrees % 360 === 0) {
+                currentImageSrc = originalImageObj.src;
+                imageAspectRatio = originalImageObj.width / originalImageObj.height;
+                finalizeProcessing();
+                return;
+            }
+
+            const radians = degrees * Math.PI / 180;
+            const w = originalImageObj.width;
+            const h = originalImageObj.height;
+
+            // Calcular las dimensiones de la nueva caja delimitadora (Bounding Box)
+            const newWidth = Math.abs(w * Math.cos(radians)) + Math.abs(h * Math.sin(radians));
+            const newHeight = Math.abs(w * Math.sin(radians)) + Math.abs(h * Math.cos(radians));
+
+            // Generar un canvas virtual para ejecutar la mutación rasterizada
+            const virtualCanvas = document.createElement('canvas');
+            virtualCanvas.width = newWidth;
+            virtualCanvas.height = newHeight;
+            const ctx = virtualCanvas.getContext('2d');
+
+            // Trasladar el origen al centro matemático de la nueva caja
+            ctx.translate(newWidth / 2, newHeight / 2);
+            ctx.rotate(radians);
+            
+            // Dibujar la imagen original compensando el centro
+            // Nota: Se asume que el espacio extra en la caja delimitadora quedará transparente
+            ctx.drawImage(originalImageObj, -w / 2, -h / 2);
+
+            // Extraer el producto resultante y actualizar el estado
+            currentImageSrc = virtualCanvas.toDataURL('image/png');
+            imageAspectRatio = newWidth / newHeight;
+            
+            finalizeProcessing();
+        }
+
+        function finalizeProcessing() {
+            exportBtn.disabled = false;
+            emptyState.style.display = 'none';
+            updatePreview();
+        }
+
+        function updatePreview() {
+            if (!currentImageSrc) return;
+
+            const { width: paperWidth, height: paperHeight } = getCalculatedPaperDimensions();
+            const cols = parseInt(colsInput.value) || 1;
+            const rows = parseInt(rowsInput.value) || 1;
+            const gutter = parseFloat(gutterInput.value) || 0;
+            const bleed = parseFloat(bleedInput.value) || 0;
+            
+            // Relación visual para la previsualización (escalamos para que quepa en pantalla)
+            const previewBaseSize = 400; // píxeles base para la visualización
+            const isLandscape = paperOrientationSelect.value === 'landscape';
+            
+            // Ajustar la escala dependiendo de la orientación para no desbordar el contenedor horizontalmente
+            const previewWidth = isLandscape ? previewBaseSize * 1.3 : previewBaseSize; 
+            const scaleVisual = previewWidth / paperWidth;
+            const previewHeight = paperHeight * scaleVisual;
+
+            previewContainer.style.width = `${previewWidth}px`;
+            previewContainer.style.height = `${previewHeight}px`;
+
+            // Configurar la cuadrícula CSS respetando los márgenes visualmente
+            const marginPx = MARGIN_MM * scaleVisual;
+            const gutterPx = gutter * scaleVisual;
+            
+            previewContainer.innerHTML = ''; // Limpiar previsualización anterior
+            
+            // Contenedor interno que representa el área segura de impresión
+            const safeArea = document.createElement('div');
+            safeArea.style.position = 'absolute';
+            safeArea.style.top = `${marginPx}px`;
+            safeArea.style.left = `${marginPx}px`;
+            safeArea.style.right = `${marginPx}px`;
+            safeArea.style.bottom = `${marginPx}px`;
+            safeArea.style.display = 'grid';
+            safeArea.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+            safeArea.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
+            safeArea.style.gap = `${gutterPx}px`;
+            
+            for (let i = 0; i < (cols * rows); i++) {
+                const cell = document.createElement('div');
+                cell.className = 'grid-cell';
+                cell.style.position = 'relative';
+                
+                const img = document.createElement('img');
+                img.src = currentImageSrc;
+                cell.appendChild(img);
+
+                // Visualización de la caja de recorte (Trim Box)
+                const bleedPx = bleed * scaleVisual;
+                if (bleed > 0) {
+                    const trimBox = document.createElement('div');
+                    trimBox.style.position = 'absolute';
+                    trimBox.style.top = `${bleedPx}px`;
+                    trimBox.style.left = `${bleedPx}px`;
+                    trimBox.style.right = `${bleedPx}px`;
+                    trimBox.style.bottom = `${bleedPx}px`;
+                    trimBox.style.border = '1px solid rgba(220, 38, 38, 0.6)'; // Rojo tenue
+                    trimBox.style.pointerEvents = 'none';
+                    cell.appendChild(trimBox);
+                }
+
+                // Inyección de cotas dimensionales para la primera matriz (celda 0)
+                if (i === 0) {
+                    // Recálculo del algoritmo físico en milímetros para extraer la cota real de la CAJA DELIMITADORA
+                    const availableW = paperWidth - (MARGIN_MM * 2) - (gutter * (cols - 1));
+                    const availableH = paperHeight - (MARGIN_MM * 2) - (gutter * (rows - 1));
+                    const cellW = availableW / cols;
+                    const cellH = availableH / rows;
+                    const cellRatio = cellW / cellH;
+                    
+                    let imgW_mm, imgH_mm;
+                    if (imageAspectRatio > cellRatio) {
+                        imgW_mm = cellW;
+                        imgH_mm = cellW / imageAspectRatio;
+                    } else {
+                        imgH_mm = cellH;
+                        imgW_mm = cellH * imageAspectRatio;
+                    }
+
+                    // Conversión al sistema centesimal
+                    const cmW = (imgW_mm / 10).toFixed(2);
+                    const cmH = (imgH_mm / 10).toFixed(2);
+
+                    // Etiqueta del eje X (ancho) - Desplazada para evitar traslape
+                    const widthLabel = document.createElement('div');
+                    widthLabel.className = 'absolute top-0 left-6 bg-blue-800 text-white text-[10px] px-1 py-0.5 z-20 opacity-80 pointer-events-none font-mono rounded-br-sm shadow-sm';
+                    widthLabel.innerText = `↔ ${cmW} cm`;
+
+                    // Etiqueta del eje Y (alto) - Esquina superior izquierda estricta
+                    const heightLabel = document.createElement('div');
+                    heightLabel.className = 'absolute top-0 left-0 bg-blue-800 text-white text-[10px] px-0.5 py-1 z-20 opacity-80 pointer-events-none font-mono rounded-bl-sm shadow-sm';
+                    heightLabel.style.writingMode = 'vertical-rl';
+                    heightLabel.style.transform = 'rotate(180deg)';
+                    heightLabel.innerText = `↕ ${cmH} cm`;
+
+                    cell.appendChild(widthLabel);
+                    cell.appendChild(heightLabel);
+                }
+                
+                safeArea.appendChild(cell);
+            }
+
+            previewContainer.appendChild(safeArea);
+        }
+
+        function generatePDF() {
+            if (!currentImageSrc) return;
+
+            const { width: paperWidth, height: paperHeight, format } = getCalculatedPaperDimensions();
+            const orientation = paperOrientationSelect.value;
+            const cols = parseInt(colsInput.value) || 1;
+            const rows = parseInt(rowsInput.value) || 1;
+            const gutter = parseFloat(gutterInput.value) || 0;
+            const bleed = parseFloat(bleedInput.value) || 0;
+            
+            // Instanciar jsPDF
+            const doc = new jsPDF({
+                orientation: orientation,
+                unit: 'mm',
+                format: format
+            });
+
+            // Cálculos del área de impresión segura restando las calles (gutters)
+            const availableWidth = paperWidth - (MARGIN_MM * 2) - (gutter * (cols - 1));
+            const availableHeight = paperHeight - (MARGIN_MM * 2) - (gutter * (rows - 1));
+
+            // Dimensiones de la celda de la matriz (caja de sangrado total de la imagen rotada)
+            const cellWidth = availableWidth / cols;
+            const cellHeight = availableHeight / rows;
+
+            // Calcular el tamaño final de la imagen para que quepa en la celda conservando proporciones
+            const cellAspectRatio = cellWidth / cellHeight;
+            let finalImgWidth, finalImgHeight;
+
+            if (imageAspectRatio > cellAspectRatio) {
+                // La imagen es más ancha en proporción que la celda
+                finalImgWidth = cellWidth;
+                finalImgHeight = cellWidth / imageAspectRatio;
+            } else {
+                // La imagen es más alta en proporción que la celda
+                finalImgHeight = cellHeight;
+                finalImgWidth = cellHeight * imageAspectRatio;
+            }
+
+            // Configuración de marcas de corte profesionales
+            doc.setLineWidth(0.1); 
+            doc.setDrawColor(0, 0, 0); 
+
+            // Función auxiliar para dibujar marcas de corte
+            function drawCropMark(x1, y1, x2, y2) {
+                doc.line(x1, y1, x2, y2);
+            }
+
+            // Generar el PDF insertando la imagen iterativamente
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    const cellX = MARGIN_MM + (c * (cellWidth + gutter));
+                    const cellY = MARGIN_MM + (r * (cellHeight + gutter));
+
+                    // Centrar la caja delimitadora de la imagen dentro de su celda
+                    const offsetX = (cellWidth - finalImgWidth) / 2;
+                    const offsetY = (cellHeight - finalImgHeight) / 2;
+
+                    const finalX = cellX + offsetX;
+                    const finalY = cellY + offsetY;
+
+                    // Agregar la imagen rotada (pre-renderizada en Base64) al documento
+                    doc.addImage(currentImageSrc, finalX, finalY, finalImgWidth, finalImgHeight);
+
+                    // Coordenadas de la caja de corte final (Trim Box)
+                    const trimX = finalX + bleed;
+                    const trimY = finalY + bleed;
+                    const trimW = finalImgWidth - (2 * bleed);
+                    const trimH = finalImgHeight - (2 * bleed);
+                    const markLen = 3; 
+                    const markOffset = 2; 
+
+                    // Dibujar marcas de corte
+                    if (bleed > 0) {
+                        drawCropMark(trimX, trimY - markOffset, trimX, trimY - markOffset - markLen); 
+                        drawCropMark(trimX - markOffset, trimY, trimX - markOffset - markLen, trimY); 
+                        drawCropMark(trimX + trimW, trimY - markOffset, trimX + trimW, trimY - markOffset - markLen);
+                        drawCropMark(trimX + trimW + markOffset, trimY, trimX + trimW + markOffset + markLen, trimY);
+                        drawCropMark(trimX, trimY + trimH + markOffset, trimX, trimY + trimH + markOffset + markLen);
+                        drawCropMark(trimX - markOffset, trimY + trimH, trimX - markOffset - markLen, trimY + trimH);
+                        drawCropMark(trimX + trimW, trimY + trimH + markOffset, trimX + trimW, trimY + trimH + markOffset + markLen);
+                        drawCropMark(trimX + trimW + markOffset, trimY + trimH, trimX + trimW + markOffset + markLen, trimY + trimH);
+                    }
+                }
+            }
+
+            doc.save(`Impresion_Mosaico_${cols}x${rows}_${orientation}.pdf`);
+        }
+    </script>
+</body>
+</html>
